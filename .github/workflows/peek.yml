@@ -1,0 +1,29 @@
+name: Peek
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container: ubuntu:20.04
+    env:
+      DOTNET_SYSTEM_GLOBALIZATION_INVARIANT: "1"
+    steps:
+      - name: Instalar ferramentas
+        run: |
+          apt-get update
+          apt-get install -y curl ca-certificates make clang lld libssl1.1
+      - name: Compilar o Peek
+        run: |
+          URL=$(curl -s https://api.github.com/repos/OpenOrbis/OpenOrbis-PS4-Toolchain/releases/latest | grep -o 'https://[^"]*\.tar\.gz' | head -n1)
+          echo "Baixando $URL"
+          curl -L "$URL" -o oo.tar.gz
+          mkdir oo && tar -xzf oo.tar.gz -C oo
+          DIR=$(dirname "$(find "$PWD/oo" -type d -name samples | head -n1)")
+          export OO_PS4_TOOLCHAIN="$DIR"
+          cd "$DIR/samples/hello_world"
+          make TITLE="Peek" TITLE_ID=PEEK00001 CONTENT_ID=IV0000-PEEK00001_00-PEEKAPP000000000
+          mkdir -p "$GITHUB_WORKSPACE/saida"
+          cp *.pkg "$GITHUB_WORKSPACE/saida/"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Peek-pkg
+          path: saida/*.pkg
